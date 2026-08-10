@@ -1,0 +1,12 @@
+{
+  "name": "tv-charts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Графики BTCUSDT с индикатором потока: локальная копия площадки propchart",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>TradingView — два графика</title>
+<style>
+  :root { --bg: #100f14; --line: #22252f; --txt: #d1d4dc; --dim: #787b86; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--txt); overflow: hidden;
+         font: 12px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif; }
+
+  #top { display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 12px;
+         background: var(--bg); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .brand span { color: var(--dim); font-weight: 400; }
+  #sym { background: #1b1e27; border: 1px solid var(--line); color: var(--txt);
+         border-radius: 4px; padding: 4px 9px; width: 175px; font: 600 12px inherit; }
+  .hint { color: var(--dim); white-space: nowrap; }
+  .spacer { flex: 1; }
+  #top a { color: var(--dim); text-decoration: none; border: 1px solid var(--line);
+           padding: 4px 10px; border-radius: 4px; white-space: nowrap; }
+  #top a:hover { color: var(--txt); }
+
+  #panes { display: flex; height: calc(100% - 40px); }
+  .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .pane + .pane { border-left: 1px solid var(--line); }
+
+  .tvhost { flex: 1 1 70%; min-height: 0; position: relative; }
+  .tradingview-widget-container,
+  .tradingview-widget-container > div { height: 100%; width: 100%; }
+  .tvhost iframe { width: 100% !important; height: 100% !important; border: 0; display: block; }
+
+  #pub { background: #1b1e27; border: 1px solid var(--line); color: var(--txt);
+         border-radius: 4px; padding: 4px 9px; width: 200px; font: 12px inherit; }
+  #pub::placeholder { color: #4c5260; }
+</style>
+</head>
+<body>
+
+<div id="top">
+  <div class="brand">TradingView <span>· родной виджет</span></div>
+  <input id="sym" value="BINANCE:BTCUSDT.P" spellcheck="false">
+  <input id="pub" placeholder="ID индикатора: PUB;xxxxxxxx" spellcheck="false"
+         title="ID опубликованного скрипта TradingView. Появится подвальной панелью внутри виджета.">
+  <span class="hint">Enter — применить</span>
+  <div class="spacer"></div>
+  <a href="/">← Наша копия</a>
+  <a href="/lab">Стенд проверки →</a>
+</div>
+
+<div id="panes">
+  <div class="pane">
+    <div class="tvhost" id="pane_left"></div>
+  </div>
+  <div class="pane">
+    <div class="tvhost" id="pane_right"></div>
+  </div>
+</div>
+
+<script>
+  // Официальный embed-виджет TradingView. Конфигурация передаётся текстом внутрь
+  // тега <script> — именно так его отдаёт сам TradingView, другие способы
+  // инициализации у бесплатного виджета работают нестабильно.
+  // ID опубликованного скрипта хранится локально, чтобы не вводить его каждый раз
+  const PUB_KEY = 'tv_pub_study';
+
+  function mount(paneId, symbol, interval, pubId) {
+    const pane = document.getElementById(paneId);
+    pane.innerHTML = '';
+
+    const container = document.createElement('div');
+    container.className = 'tradingview-widget-container';
+    const target = document.createElement('div');
+    target.className = 'tradingview-widget-container__widget';
+    container.appendChild(target);
+    pane.appendChild(container);
+
+    const s = document.createElement('script');
+    s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+    s.async = true;
+    s.innerHTML = JSON.stringify({
+      symbol,
+      interval,
+      autosize: true,
+      timezone: 'Europe/Moscow',
+      theme: 'dark',
+      style: '1',
+      locale: 'ru',
+      hide_side_toolbar: false,     // левая панель инструментов рисования
+      hide_top_toolbar: false,
+      hide_volume: true,            // объём убран — снизу своя панель с индикатором
+      allow_symbol_change: true,
+      withdateranges: true,
+      save_image: true,
+      calendar: false,
+      // Подвальная панель внутри виджета. Виджет принимает только опубликованные
+      // скрипты в формате PUB;<id> — личные скрипты аккаунта ему недоступны.
+      studies: pubId ? [pubId] : [],
+      support_host: 'https://www.tradingview.com'
+    });
+    container.appendChild(s);
+  }
+
+  function render() {
+    const sym = document.getElementById('sym').value.trim().toUpperCase();
+    let pub = document.getElementById('pub').value.trim();
+    if (pub && !/^PUB;/i.test(pub)) pub = 'PUB;' + pub;   // можно вставить голый id
+    localStorage.setItem(PUB_KEY, pub);
+
+    mount('pane_left', sym, '15', pub);
+    mount('pane_right', sym, '5', pub);
+  }
+
+  document.getElementById('pub').value = localStorage.getItem(PUB_KEY) || '';
+  document.getElementById('sym').addEventListener('change', render);
+  document.getElementById('pub').addEventListener('change', render);
+  render();
+</script>
+</body>
+</html>

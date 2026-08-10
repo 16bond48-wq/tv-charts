@@ -1,0 +1,12 @@
+node_modules/
+server.log
+.vercel/
+
+# Библиотека TradingView распространяется по лицензии — в репозиторий не кладём
+public/charting_library/
+
+# Личная торговая стратегия — не для публичного репозитория
+XAUUSD EMA Gold Strategy (бэкап).pine
+
+# Локальные настройки Claude Code
+.claude/settings.local.json

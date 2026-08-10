@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Расхождение цены и индикатора — стенд</title>
+<style>
+  :root {
+    --bg: #0d0e12; --panel: #14161d; --line: #232733; --txt: #d5d9e3;
+    --dim: #7b8496; --up: #17b980; --dn: #e2445c; --ind: #4c9ffe; --acc: #ffb020;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt);
+         font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+           padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 14px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  h1 small { color: var(--dim); font-weight: 400; margin-left: 8px; }
+  .ctl { display: flex; align-items: center; gap: 6px; }
+  .ctl label { color: var(--dim); font-size: 12px; }
+  select, input { background: #1b1e27; color: var(--txt); border: 1px solid var(--line);
+                  border-radius: 5px; padding: 4px 7px; font: inherit; }
+  input[type=number] { width: 62px; }
+  button { background: var(--ind); color: #06121f; border: 0; border-radius: 5px;
+           padding: 6px 14px; font: 600 13px/1 inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  main { display: grid; grid-template-columns: 1fr 320px; gap: 12px; padding: 12px; }
+  #charts { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  canvas { display: block; width: 100%; cursor: crosshair; }
+  aside { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card h2 { font-size: 12px; margin: 0 0 10px; color: var(--dim);
+             text-transform: uppercase; letter-spacing: .6px; font-weight: 600; }
+  .row { display: flex; justify-content: space-between; padding: 3px 0; }
+  .row span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .pos { color: var(--up); } .neg { color: var(--dn); } .dim { color: var(--dim); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 3px 2px; }
+  th { color: var(--dim); font-weight: 500; font-size: 11px; }
+  th:first-child, td:first-child { text-align: left; }
+  .note { color: var(--dim); font-size: 11.5px; line-height: 1.5; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px;
+           font-size: 11px; font-weight: 600; }
+  .badge.long { background: rgba(23,185,128,.15); color: var(--up); }
+  .badge.short { background: rgba(226,68,92,.15); color: var(--dn); }
+  .badge.none { background: #1b1e27; color: var(--dim); }
+  #status { color: var(--dim); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Расхождение цены и индикатора <small>propchart · стенд проверки</small></h1>
+  <div class="ctl"><label>символ</label><input id="symbol" value="BTCUSDT" size="8"></div>
+  <div class="ctl"><label>ТФ</label>
+    <select id="interval"><option>5m</option><option selected>15m</option><option>1h</option></select></div>
+  <div class="ctl"><label>история</label>
+    <select id="pages"><option value="3">3к баров</option><option value="6" selected>6к баров</option>
+    <option value="12">12к баров</option></select></div>
+  <div class="ctl"><label>окно N</label><input id="N" type="number" value="24" min="4" max="200"></div>
+  <div class="ctl"><label>держим K</label><input id="K" type="number" value="24" min="1" max="200"></div>
+  <div class="ctl"><label>порог σ</label><input id="thr" type="number" value="1.5" step="0.1" min="0.2" max="4"></div>
+  <div class="ctl"><label>издержки %</label><input id="fee" type="number" value="0.08" step="0.01" min="0" max="1"></div>
+  <div class="ctl"><label>режим</label>
+    <select id="mode">
+      <option value="-1" selected>против расхождения</option>
+      <option value="1">по расхождению</option>
+    </select></div>
+  <button id="load">Загрузить</button>
+  <span id="status"></span>
+</header>
+
+<main>
+  <div id="charts">
+    <canvas id="cv"></canvas>
+  </div>
+
+  <aside>
+    <div class="card">
+      <h2>Сейчас</h2>
+      <div class="row"><span>Цена</span><span id="curPrice">—</span></div>
+      <div class="row"><span>Индикатор</span><span id="curInd">—</span></div>
+      <div class="row"><span>Расхождение (z)</span><span id="curZ">—</span></div>
+      <div class="row"><span>Сигнал</span><span id="curSig"><span class="badge none">нет</span></span></div>
+    </div>
+
+    <div class="card">
+      <h2>Бэктест · без перекрытия сделок</h2>
+      <div class="row"><span>Сделок</span><span id="stN">—</span></div>
+      <div class="row"><span>Итог</span><span id="stTotal">—</span></div>
+      <div class="row"><span>Средняя сделка</span><span id="stAvg">—</span></div>
+      <div class="row"><span>Прибыльных</span><span id="stWin">—</span></div>
+      <div class="row"><span>Профит-фактор</span><span id="stPF">—</span></div>
+      <div class="row"><span>t-статистика</span><span id="stT">—</span></div>
+      <div class="row"><span>Макс. просадка</span><span id="stDD">—</span></div>
+      <div class="row"><span>Купил и держал</span><span id="stBH">—</span></div>
+      <canvas id="eq" height="70" style="width:100%;margin-top:8px"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>По четвертям периода</h2>
+      <table id="qtbl">
+        <thead><tr><th>период</th><th>сделок</th><th>итог %</th><th>win</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Как читать</h2>
+      <p class="note">
+        <b>z</b> — насколько цена оторвалась от индикатора внутри окна N: обе величины
+        нормируются по окну, z = z(цена) − z(индикатор). z&gt;0 — цена ушла вверх,
+        а индикатор не подтвердил.<br><br>
+        <b>t-статистика</b> — надёжность результата. |t| &lt; 2 означает,
+        что итог неотличим от случайности, сколько бы процентов ни показала строка «Итог».<br><br>
+        Сигнал берётся по закрытию бара, вход — по открытию следующего.
+        Проскальзывание учитывается в поле «издержки».
+      </p>
+    </div>
+  </aside>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

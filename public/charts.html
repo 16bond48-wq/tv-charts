@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>TV Charts — копия</title>
+<style>
+  :root {
+    --bg: #100f14; --grid: #1c1f2a; --txt: #d1d4dc; --dim: #787b86;
+    --up: #26a69a; --dn: #ef5350; --ind: #2196f3; --cvd: #ffa726; --line: #22252f;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--txt); overflow: hidden;
+         font: 12px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif; }
+
+  #top { display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 12px;
+         background: var(--bg); border-bottom: 1px solid var(--line); }
+  #top .brand { font-weight: 600; font-size: 13px; letter-spacing: .2px; }
+  #top .brand span { color: var(--dim); font-weight: 400; }
+  #sym { background: #1b1e27; border: 1px solid var(--line); color: var(--txt);
+         border-radius: 4px; padding: 4px 9px; width: 108px; font: 600 12px inherit; }
+  #src { background: #1b1e27; border: 1px solid var(--line); color: var(--txt);
+         border-radius: 4px; padding: 4px 7px; font: 12px inherit; }
+  .toggle { display: flex; align-items: center; gap: 6px; color: var(--dim); cursor: pointer; user-select: none; }
+  .toggle input { accent-color: var(--ind); }
+  .spacer { flex: 1; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #555; display: inline-block; }
+  .dot.on { background: var(--up); box-shadow: 0 0 6px rgba(38,166,154,.8); }
+  #top a { color: var(--dim); text-decoration: none; border: 1px solid var(--line);
+           padding: 4px 10px; border-radius: 4px; }
+  #top a:hover { color: var(--txt); }
+
+  #panes { display: flex; height: calc(100% - 40px); }
+  .pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .pane + .pane { border-left: 1px solid var(--line); }
+
+  .bar { display: flex; align-items: center; gap: 10px; height: 34px;
+         padding: 0 10px; border-bottom: 1px solid var(--line); }
+  .tfs { display: flex; gap: 2px; }
+  .tf { padding: 3px 9px; border-radius: 4px; color: var(--dim); cursor: pointer; font-weight: 500; }
+  .tf:hover { background: #1b1e27; color: var(--txt); }
+  .tf.on { background: #1b1e27; color: var(--ind); }
+
+  .legend { padding: 8px 10px 0; font-size: 11px; pointer-events: none; white-space: nowrap;
+            position: absolute; z-index: 3; left: 0; top: 0; }
+  .legend .title { font-weight: 600; margin-bottom: 2px; font-size: 12px; }
+  .legend .ohlc span { margin-right: 6px; color: var(--dim); }
+  .legend .ohlc b { font-weight: 500; }
+  .legend .ind { margin-top: 4px; color: var(--dim); }
+  .legend .ind b { color: var(--ind); font-weight: 600; }
+  .legend .ind i { color: var(--cvd); font-style: normal; font-weight: 600; }
+
+  .body { display: flex; flex: 1; min-height: 0; }
+  .tools { width: 40px; flex: 0 0 40px; background: var(--bg); border-right: 1px solid var(--line);
+           display: flex; flex-direction: column; align-items: center; padding: 4px 0; gap: 1px; }
+  .tool { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+          background: none; border: 0; border-radius: 4px; color: var(--dim); cursor: pointer; padding: 0; }
+  .tool:hover { background: #1b1e27; color: var(--txt); }
+  .tool.on { background: #1b1e27; color: var(--ind); }
+  .tsep { width: 20px; height: 1px; background: var(--line); margin: 5px 0; }
+  .overlay { position: absolute; left: 0; top: 0; z-index: 2; }
+
+  .wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .main { position: relative; flex: 1 1 68%; min-height: 0; }
+  .sub  { flex: 1 1 32%; min-height: 0; border-top: 1px solid var(--line); }
+  .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+             color: var(--dim); background: var(--bg); z-index: 5; }
+</style>
+</head>
+<body>
+
+<div id="top">
+  <div class="brand">TV Charts <span>· локальная копия</span></div>
+  <input id="sym" value="BTCUSDT" spellcheck="false">
+  <select id="src" title="Откуда брать котировки">
+    <option value="propchart">propchart · с индикатором Crypto</option>
+    <option value="futures">Binance фьючерсы · напрямую</option>
+    <option value="spot">Binance спот · напрямую</option>
+  </select>
+  <label class="toggle"><input type="checkbox" id="showCvd"> CVD</label>
+  <label class="toggle"><input type="checkbox" id="showSig"> Сигналы входа</label>
+  <div class="spacer"></div>
+  <span class="dot" id="ws"></span><span id="wsTxt" style="color:var(--dim)">нет связи</span>
+  <a href="/tv">Виджет TradingView →</a>
+  <a href="/lab">Стенд проверки →</a>
+</div>
+
+<div id="panes">
+  <div class="pane" data-tf="15m">
+    <div class="bar">
+      <div class="tfs">
+        <div class="tf" data-v="5m">5M</div>
+        <div class="tf on" data-v="15m">15M</div>
+        <div class="tf" data-v="1h">1H</div>
+      </div>
+    </div>
+    <div class="body">
+      <div class="tools"></div>
+      <div class="wrap">
+        <div class="legend"></div>
+        <div class="main"></div>
+        <div class="sub"></div>
+        <div class="loading">загрузка…</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="pane" data-tf="5m">
+    <div class="bar">
+      <div class="tfs">
+        <div class="tf on" data-v="5m">5M</div>
+        <div class="tf" data-v="15m">15M</div>
+        <div class="tf" data-v="1h">1H</div>
+      </div>
+    </div>
+    <div class="body">
+      <div class="tools"></div>
+      <div class="wrap">
+        <div class="legend"></div>
+        <div class="main"></div>
+        <div class="sub"></div>
+        <div class="loading">загрузка…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/lightweight-charts.js"></script>
+<script src="drawings.js"></script>
+<script src="charts.js"></script>
+</body>
+</html>
