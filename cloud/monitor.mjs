@@ -213,7 +213,8 @@ function signalCaption(tfLabel, ticker, sig, lv, prefix) {
     ticker + ' · ' + tfLabel + ' · ' + fmtCardTime(sig.entryTime || sig.fixTime) + '\n' +
     'Точка входа (ТВХ): ' + fmtPriceShort(lv.entry) + ' $\n' +
     'Stop Loss: ' + fmtPriceShort(lv.sl) + ' $\n' +
-    'Take Profit: ' + fmtPriceShort(lv.tp) + ' $';
+    'Take Profit: ' + fmtPriceShort(lv.tp) + ' $\n' +
+    'Терминал: http://localhost:8787/';
 }
 
 // ---------- SVG-график для карточки ----------
