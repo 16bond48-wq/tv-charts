@@ -758,6 +758,10 @@ async function renderCardPng(html) {
 
 // ---------- Telegram ----------
 
+// Кнопка «Открыть терминал» под карточкой/текстом: обычный текст ссылки
+// в подписи бот не делает кликабельным, а inline-кнопка — делает.
+const TG_TERM_KB = JSON.stringify({ inline_keyboard: [[{ text: 'Открыть терминал', url: 'https://16bond48-wq.github.io/tv-charts/' }]] });
+
 async function tgSendPhoto(photoBuf, caption) {
   let lastErr = null;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -766,6 +770,7 @@ async function tgSendPhoto(photoBuf, caption) {
       fd.append('chat_id', String(TG_CHAT));
       fd.append('photo', new Blob([photoBuf], { type: 'image/png' }), 'signal.png');
       fd.append('caption', String(caption || '').slice(0, 1024));
+      fd.append('reply_markup', TG_TERM_KB);
       const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendPhoto`, {
         method: 'POST', body: fd, signal: AbortSignal.timeout(30000)
       });
@@ -785,7 +790,7 @@ async function tgSendText(text) {
     try {
       const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id: String(TG_CHAT), text: String(text).slice(0, 4000), disable_web_page_preview: true }),
+        body: JSON.stringify({ chat_id: String(TG_CHAT), text: String(text).slice(0, 4000), disable_web_page_preview: true, reply_markup: JSON.parse(TG_TERM_KB) }),
         signal: AbortSignal.timeout(20000)
       });
       const txt = await r.text();
