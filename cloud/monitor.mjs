@@ -238,7 +238,7 @@ function buildChartSvg(bars, sig, symbol, interval, lv) {
 
   // Индексы событий сигнала в видимом окне
   const sigOriginTime = bars[sig.i] ? bars[sig.i].time : null;
-  let fixPos = -1, extPos = -1, sigPos = -1, entryPos = -1;
+  let fixPos = -1, extPos = -1, sigPos = -1, entryPos = -1, bluePos = -1;
   for (let i = 0; i < slice.length; i++) {
     if (slice[i].time === sig.fixTime) fixPos = i;
     if (sigOriginTime !== null && slice[i].time === sigOriginTime) sigPos = i;
@@ -250,10 +250,11 @@ function buildChartSvg(bars, sig, symbol, interval, lv) {
     for (let i = sigPos + 1; i < fixPos; i++) {
       if (slice[i].ind === null) continue;
       if (short ? slice[i].ind > sig.level : slice[i].ind < sig.level) {
+        if (bluePos < 0) bluePos = i;   // первое пересечение уровня (B1-сторона)
         if (best < 0 || (short ? slice[i].ind > slice[best].ind : slice[i].ind < slice[best].ind)) best = i;
       }
     }
-    extPos = best;
+    extPos = best;   // экстремум B1 (фиолетовая точка на Crypto)
   }
 
   // Ценовой диапазон
@@ -392,18 +393,24 @@ function buildChartSvg(bars, sig, symbol, interval, lv) {
     out += `<text x="${lx + 6}" y="${(ly + 13.5).toFixed(1)}" font-size="11" font-weight="700" fill="#f5cf4f">${esc(fmtAxis(sig.level, indDigits))}</text>`;
   }
 
-  // Точки событий на индикаторе: экстремум (жёлтая), закреп (красная/зелёная),
-  // с мягким ореолом — чтобы «кругляшки» было хорошо видно и в сжатом Telegram.
-  if (extPos >= 0 && slice[extPos].ind !== null) {
-    const ex = xAt(extPos).toFixed(1), ey = yI(slice[extPos].ind).toFixed(1);
-    out += `<circle cx="${ex}" cy="${ey}" r="9.5" fill="#f0b90b" opacity=".18"/>`;
-    out += `<circle cx="${ex}" cy="${ey}" r="4.8" fill="#f0b90b" stroke="#0a1220" stroke-width="1.5"/>`;
+  // Шарики событий на индикаторе — как в терминале (dotOnPane, pane 1):
+  // жёлтая — экстремум A1 (уровень на свече экстремума), синяя — первое
+  // пересечение уровня, фиолетовая — экстремум B1, красная — закреп.
+  // Крупные, с белой обводкой и мягким ореолом, чтобы было видно в Telegram.
+  const dotInd = (pos, color, r) => {
+    if (pos < 0 || !slice[pos] || slice[pos].ind === null || slice[pos].ind === undefined) return;
+    const cx = xAt(pos).toFixed(1), cy = yI(slice[pos].ind).toFixed(1);
+    out += `<circle cx="${cx}" cy="${cy}" r="${(r + 4.5).toFixed(1)}" fill="${color}" opacity=".18"/>`;
+    out += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" stroke="#ffffff" stroke-width="2"/>`;
+  };
+  if (sigPos >= 0 && isFinite(sig.level)) {
+    const cx = xAt(sigPos).toFixed(1), cy = yI(sig.level).toFixed(1);
+    out += `<circle cx="${cx}" cy="${cy}" r="12" fill="#ffd54f" opacity=".18"/>`;
+    out += `<circle cx="${cx}" cy="${cy}" r="7.5" fill="#ffd54f" stroke="#ffffff" stroke-width="2"/>`;
   }
-  if (fixPos >= 0 && slice[fixPos].ind !== null) {
-    const fx = xAt(fixPos).toFixed(1), fy = yI(slice[fixPos].ind).toFixed(1);
-    out += `<circle cx="${fx}" cy="${fy}" r="10.5" fill="${short ? '#ff4d5a' : '#2ee6a6'}" opacity=".22"/>`;
-    out += `<circle cx="${fx}" cy="${fy}" r="5.8" fill="${short ? '#ff4d5a' : '#2ee6a6'}" stroke="#f4fbff" stroke-width="1.5"/>`;
-  }
+  dotInd(bluePos, '#58a6ff', 6.8);
+  dotInd(extPos, '#a371f7', 7.2);
+  dotInd(fixPos, '#ef5350', 7.5);
 
   // Вертикаль свечи закрепа и входа
   if (fixPos >= 0) {
@@ -449,17 +456,22 @@ function buildChartSvg(bars, sig, symbol, interval, lv) {
     out += `<text x="${lx + 40}" y="${(lyC + 14.6).toFixed(1)}" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">${esc(fmtAxis(lastB.close, Math.abs(pMax) >= 100 ? 2 : priceDigits))}</text>`;
   }
 
-  // Стрелка входа на ценовом графике (у свечи входа)
+  // Шарики на ценовом графике — как в терминале (dotOnPane, pane 0):
+  // красная — экстремум A (тень свечи экстремума) с пунктирной линией уровня
+  // от свечи экстремума до правого края, зелёная — точка входа (ТВХ).
+  // Треугольника у свечи входа больше нет — в терминале его нет.
+  const dotPrice = (x, y, color) => {
+    out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="12.5" fill="${color}" opacity=".18"/>`;
+    out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="${color}" stroke="#ffffff" stroke-width="2.2"/>`;
+  };
+  if (sigPos >= 0) {
+    const extPrice = short ? slice[sigPos].high : slice[sigPos].low;
+    const yExt = yP(extPrice);
+    out += `<line x1="${xAt(sigPos).toFixed(1)}" y1="${yExt.toFixed(1)}" x2="${plotR + 14}" y2="${yExt.toFixed(1)}" stroke="#ef5350" stroke-width="1.1" stroke-dasharray="5 4" opacity=".5"/>`;
+    dotPrice(xAt(sigPos), yExt, '#ef5350');
+  }
   if (entryPos >= 0 && isFinite(lv.entry)) {
-    const b = slice[entryPos];
-    const x = xAt(entryPos);
-    if (short) {
-      const y = yP(b.high) - 16;
-      out += `<path d="M ${x.toFixed(1)} ${y.toFixed(1)} l -7 -10 l 14 0 z" fill="${accent}" stroke="#08111d" stroke-width="1.2"/>`;
-    } else {
-      const y = yP(b.low) + 16;
-      out += `<path d="M ${x.toFixed(1)} ${y.toFixed(1)} l -7 10 l 14 0 z" fill="${accent}" stroke="#08111d" stroke-width="1.2"/>`;
-    }
+    dotPrice(xAt(entryPos), yP(lv.entry), '#39d353');
   }
   // Плашка направления в правом верхнем углу графика
   out += `<rect x="${plotR - 122}" y="${top + 4}" width="122" height="26" rx="13" fill="${accentSoft}" stroke="${accent}"/>`;
