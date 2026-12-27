@@ -912,11 +912,10 @@ const server = http.createServer(async (req, res) => {
         if (textOut.indexOf('СИГНАЛ ТВХ') >= 0 && textOut.indexOf('localhost:8787') < 0) {
           textOut += '\nТерминал: http://localhost:8787/';
         }
-        const payloadObj = {
-          chat_id, text: textOut.slice(0, 4000), disable_web_page_preview: true
-        };
-        if (textOut.indexOf('СИГНАЛ ТВХ') >= 0) payloadObj.reply_markup = TG_TERM_KB_OBJ;
-        const payload = JSON.stringify(payloadObj);
+        const payload = JSON.stringify({
+          chat_id, text: textOut.slice(0, 4000), disable_web_page_preview: true,
+          reply_markup: TG_TERM_KB_OBJ
+        });
         let result = null;
         for (let attempt = 0; attempt < 2 && !result; attempt++) {
           try {
