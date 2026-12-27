@@ -392,12 +392,17 @@ function buildChartSvg(bars, sig, symbol, interval, lv) {
     out += `<text x="${lx + 6}" y="${(ly + 13.5).toFixed(1)}" font-size="11" font-weight="700" fill="#f5cf4f">${esc(fmtAxis(sig.level, indDigits))}</text>`;
   }
 
-  // Точки событий на индикаторе: экстремум (жёлтая), закреп (красная/зелёная)
+  // Точки событий на индикаторе: экстремум (жёлтая), закреп (красная/зелёная),
+  // с мягким ореолом — чтобы «кругляшки» было хорошо видно и в сжатом Telegram.
   if (extPos >= 0 && slice[extPos].ind !== null) {
-    out += `<circle cx="${xAt(extPos).toFixed(1)}" cy="${yI(slice[extPos].ind).toFixed(1)}" r="4.5" fill="#f0b90b" stroke="#0a1220" stroke-width="1.5"/>`;
+    const ex = xAt(extPos).toFixed(1), ey = yI(slice[extPos].ind).toFixed(1);
+    out += `<circle cx="${ex}" cy="${ey}" r="9.5" fill="#f0b90b" opacity=".18"/>`;
+    out += `<circle cx="${ex}" cy="${ey}" r="4.8" fill="#f0b90b" stroke="#0a1220" stroke-width="1.5"/>`;
   }
   if (fixPos >= 0 && slice[fixPos].ind !== null) {
-    out += `<circle cx="${xAt(fixPos).toFixed(1)}" cy="${yI(slice[fixPos].ind).toFixed(1)}" r="5.5" fill="${short ? '#ff4d5a' : '#2ee6a6'}" stroke="#0a1220" stroke-width="1.8"/>`;
+    const fx = xAt(fixPos).toFixed(1), fy = yI(slice[fixPos].ind).toFixed(1);
+    out += `<circle cx="${fx}" cy="${fy}" r="10.5" fill="${short ? '#ff4d5a' : '#2ee6a6'}" opacity=".22"/>`;
+    out += `<circle cx="${fx}" cy="${fy}" r="5.8" fill="${short ? '#ff4d5a' : '#2ee6a6'}" stroke="#f4fbff" stroke-width="1.5"/>`;
   }
 
   // Вертикаль свечи закрепа и входа
@@ -410,21 +415,38 @@ function buildChartSvg(bars, sig, symbol, interval, lv) {
     out += `<line x1="${xe.toFixed(1)}" y1="${top}" x2="${xe.toFixed(1)}" y2="${indBottom}" stroke="${accent}" stroke-width="1.2" stroke-dasharray="3 4" opacity=".7"/>`;
   }
 
-  // Горизонтальная линия входа + метка на оси
+  // Горизонтальная линия входа + метки на правой оси (вход и текущая цена).
+  // Если цены близко — разводим плашки по вертикали, чтобы они не накладывались.
+  const yC = yP(lastB.close);
+  let lyC = yC - 10;
+  let lyE = isFinite(lv.entry) ? yP(lv.entry) - 10 : null;
+  const tagH = 21;
+  if (lyE !== null && Math.abs(lyE - lyC) < tagH + 2) {
+    if (lyE <= lyC) lyE = lyC - (tagH + 2); else lyE = lyC + tagH + 1;
+    const minY = top - 2, maxY = priceBottom - tagH - 1;
+    if (lyE < minY) {
+      lyE = minY;
+      if (Math.abs(lyE - lyC) < tagH + 2) lyC = Math.min(maxY, lyE + tagH + 2);
+    }
+    if (lyE > maxY) {
+      lyE = maxY;
+      if (Math.abs(lyE - lyC) < tagH + 2) lyC = Math.max(minY, lyE - (tagH + 2));
+    }
+  }
   if (isFinite(lv.entry)) {
     const yE = yP(lv.entry);
     out += `<line x1="${padL}" y1="${yE.toFixed(1)}" x2="${plotR + 14}" y2="${yE.toFixed(1)}" stroke="${accent}" stroke-width="1.4" stroke-dasharray="6 4" opacity=".9"/>`;
-    const lx = plotR + 18, ly = yE - 10;
-    out += `<rect x="${lx}" y="${ly.toFixed(1)}" width="78" height="21" rx="4" fill="${accent}"/>`;
-    out += `<text x="${lx + 39}" y="${(ly + 15).toFixed(1)}" font-size="11.5" font-weight="800" fill="#06131a" text-anchor="middle">${esc(fmtAxis(lv.entry, Math.abs(pMax) >= 100 ? 2 : priceDigits))}</text>`;
-  }
-
-  // Метка текущей цены на оси
-  {
-    const yC = yP(lastB.close);
     const lx = plotR + 18;
-    out += `<rect x="${lx}" y="${(yC - 10).toFixed(1)}" width="78" height="20" rx="4" fill="#2962ff"/>`;
-    out += `<text x="${lx + 39}" y="${(yC + 5).toFixed(1)}" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">${esc(fmtAxis(lastB.close, Math.abs(pMax) >= 100 ? 2 : priceDigits))}</text>`;
+    if (Math.abs(lyE - (yE - 10)) > 1) {
+      out += `<line x1="${plotR + 14}" y1="${yE.toFixed(1)}" x2="${lx}" y2="${(lyE + tagH / 2).toFixed(1)}" stroke="${accent}" stroke-width="1"/>`;
+    }
+    out += `<rect x="${lx}" y="${lyE.toFixed(1)}" width="80" height="${tagH}" rx="4" fill="${accent}"/>`;
+    out += `<text x="${lx + 40}" y="${(lyE + 15.2).toFixed(1)}" font-size="11.5" font-weight="800" fill="#06131a" text-anchor="middle">${esc(fmtAxis(lv.entry, Math.abs(pMax) >= 100 ? 2 : priceDigits))}</text>`;
+  }
+  {
+    const lx = plotR + 18;
+    out += `<rect x="${lx}" y="${lyC.toFixed(1)}" width="80" height="20" rx="4" fill="#2962ff"/>`;
+    out += `<text x="${lx + 40}" y="${(lyC + 14.6).toFixed(1)}" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">${esc(fmtAxis(lastB.close, Math.abs(pMax) >= 100 ? 2 : priceDigits))}</text>`;
   }
 
   // Стрелка входа на ценовом графике (у свечи входа)
@@ -586,6 +608,8 @@ function findChrome() {
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Google\\Chrome\\Application\\chrome.exe') : null,
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   ].filter(Boolean);
   for (const p of cands) { try { if (fs.existsSync(p)) return p; } catch (e) {} }
@@ -665,7 +689,7 @@ async function launchChromeForCard(chrome, profileDir) {
   try {
     let target = null;
     const t0 = Date.now();
-    while (Date.now() - t0 < 15000) {
+    while (Date.now() - t0 < 30000) {
       try {
         const r = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(1500) });
         const list = await r.json();
@@ -983,10 +1007,26 @@ async function main() {
   }
 }
 
-const args = process.argv.slice(2);
-if (args[0] === '--test-card') {
-  testCardFile(args[1] || 'XAUUSDT', args[2] || '5m', args[3] || path.join(os.tmpdir(), 'tvh_cloud_card.png'))
-    .catch(e => { console.error('ERR', e.message); process.exitCode = 1; });
-} else {
-  main().catch(e => { console.error('FATAL', e && e.stack || e); process.exitCode = 1; });
+// Запуск только при прямом вызове (node cloud/monitor.mjs ...). При импорте из
+// server.js (локальная отправка карточек) модуль отдаёт только функции.
+const isDirectRun = (() => {
+  try {
+    if (!process.argv[1]) return false;
+    return path.resolve(process.argv[1]).toLowerCase() === path.resolve(fileURLToPath(import.meta.url)).toLowerCase();
+  } catch (e) { return false; }
+})();
+
+if (isDirectRun) {
+  const args = process.argv.slice(2);
+  if (args[0] === '--test-card') {
+    testCardFile(args[1] || 'XAUUSDT', args[2] || '5m', args[3] || path.join(os.tmpdir(), 'tvh_cloud_card.png'))
+      .catch(e => { console.error('ERR', e.message); process.exitCode = 1; });
+  } else {
+    main().catch(e => { console.error('FATAL', e && e.stack || e); process.exitCode = 1; });
+  }
 }
+
+export {
+  loadRawHistory, buildServerStrategy, signalLevels, signalCaption,
+  buildChartSvg, buildCardHtml, buildSignalCardHtml, renderCardPng, findChrome
+};
