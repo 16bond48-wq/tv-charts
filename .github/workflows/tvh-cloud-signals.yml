@@ -1,0 +1,56 @@
+name: TVH cloud signals
+
+on:
+  schedule:
+    # Каждые 5 минут (минимальный шаг GitHub Actions). Сигнал досылается, пока ему
+    # меньше 2 часов (TVH_FRESH_MS), поэтому задержка запуска не критична.
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Тестовая отправка в Telegram: SYMBOL:INTERVAL (например XAUUSDT:5m)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tvh-cloud-signals
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Daily heartbeat (keeps schedule enabled)
+        continue-on-error: true
+        run: |
+          d=$(date -u +%F)
+          if [ "$(cut -c1-10 cloud/last_check.txt 2>/dev/null)" != "$d" ]; then
+            date -u +%FT%TZ > cloud/last_check.txt
+            git config user.name "tvh-cloud-bot"
+            git config user.email "tvh-cloud-bot@users.noreply.github.com"
+            git add cloud/last_check.txt
+            git commit -m "cloud: heartbeat $d"
+            git push origin HEAD:main || true
+          fi
+
+      - name: Monitor signals
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TVH_MONITOR: 'XAUUSDT:15m,XAUUSDT:5m,BTCUSDT:15m,BTCUSDT:5m'
+          TVH_TEST: ${{ inputs.test }}
+        run: node cloud/monitor.mjs
