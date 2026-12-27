@@ -47,6 +47,19 @@ function log(msg) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// Золото (XAUUSDT) не торгуется в субботу и воскресенье (по Москве) — такие
+// сигналы не отправляем, только берём fixTime на учёт, чтобы не досылать их позже.
+function isWeekendMsk(ts) {
+  try {
+    const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Moscow', weekday: 'short' }).format(new Date(ts));
+    return wd === 'Sat' || wd === 'Sun';
+  } catch (e) {
+    const d = new Date(ts + 3 * 3600 * 1000).getUTCDay();
+    return d === 0 || d === 6;
+  }
+}
+function isGoldSymbol(symbol) { return /^XAU/i.test(String(symbol || '')); }
+
 // ---------- История и стратегия (копия логики server.js) ----------
 
 const STRAT_IV_MS = { '1m': 60000, '5m': 300000, '15m': 900000, '30m': 1800000, '1h': 3600000, '4h': 14400000, '1d': 86400000 };
@@ -917,9 +930,10 @@ async function main() {
       const prev = +state[key] || 0;
       if (sig.fixTime <= prev) { log(`ok ${key} fix=${sig.fixTime} (state ${prev})`); continue; }
       const fresh = Date.now() - sig.fixTime <= FRESH_MS;
-      if (!prev || !fresh) {
+      const goldWeekend = isGoldSymbol(symbol) && isWeekendMsk(sig.entryTime || sig.fixTime);
+      if (!prev || !fresh || goldWeekend) {
         primeUpdates[key] = sig.fixTime;
-        log(`prime/skip ${key} fix=${sig.fixTime} fresh=${fresh}`);
+        log(`prime/skip ${key} fix=${sig.fixTime} fresh=${fresh}${goldWeekend ? ' weekend-gold' : ''}`);
         continue;
       }
       pending.push({ key, symbol, interval, sig, bars, prev, fixTime: sig.fixTime });
