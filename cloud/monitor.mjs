@@ -461,18 +461,22 @@ function buildChartSvg(bars, sig, symbol, interval, lv) {
   // красная — экстремум A (тень свечи экстремума) с пунктирной линией уровня
   // от свечи экстремума до правого края, зелёная — точка входа (ТВХ).
   // Треугольника у свечи входа больше нет — в терминале его нет.
+  // Шарики чуть меньше (r=6.5 вместо 8) и уведены от свечей на 14px за край
+  // свечи: красная — за тень экстремума, зелёная — за край свечи входа
+  // (SHORT выше свечи, LONG ниже). Линии уровней остаются на точных ценах.
   const dotPrice = (x, y, color) => {
-    out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="12.5" fill="${color}" opacity=".18"/>`;
-    out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="${color}" stroke="#ffffff" stroke-width="2.2"/>`;
+    out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10" fill="${color}" opacity=".18"/>`;
+    out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="${color}" stroke="#ffffff" stroke-width="2"/>`;
   };
   if (sigPos >= 0) {
     const extPrice = short ? slice[sigPos].high : slice[sigPos].low;
     const yExt = yP(extPrice);
     out += `<line x1="${xAt(sigPos).toFixed(1)}" y1="${yExt.toFixed(1)}" x2="${plotR + 14}" y2="${yExt.toFixed(1)}" stroke="#ef5350" stroke-width="1.1" stroke-dasharray="5 4" opacity=".5"/>`;
-    dotPrice(xAt(sigPos), yExt, '#ef5350');
+    dotPrice(xAt(sigPos), yExt + (short ? -14 : 14), '#ef5350');
   }
   if (entryPos >= 0 && isFinite(lv.entry)) {
-    dotPrice(xAt(entryPos), yP(lv.entry), '#39d353');
+    const entryTipY = short ? yP(slice[entryPos].high) : yP(slice[entryPos].low);
+    dotPrice(xAt(entryPos), entryTipY + (short ? -14 : 14), '#39d353');
   }
   // Плашка направления в правом верхнем углу графика
   out += `<rect x="${plotR - 122}" y="${top + 4}" width="122" height="26" rx="13" fill="${accentSoft}" stroke="${accent}"/>`;
